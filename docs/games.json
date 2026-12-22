@@ -1,0 +1,10 @@
+﻿[
+  { "id": "nes-slot",  "title": "NES Slot",  "platform": "NES",  "core": "fceumm",       "romUrl": "" },
+  { "id": "snes-slot", "title": "SNES Slot", "platform": "SNES", "core": "snes9x",       "romUrl": "" },
+  { "id": "gba-slot",  "title": "GBA Slot",  "platform": "GBA",  "core": "mgba",         "romUrl": "" },
+  { "id": "nds-slot",  "title": "NDS Slot",  "platform": "NDS",  "core": "melonds",      "romUrl": "" },
+  { "id": "md-slot",   "title": "Genesis",   "platform": "MD",   "core": "genesis_plus_gx", "romUrl": "" },
+  { "id": "n64-slot",  "title": "N64 Slot",  "platform": "N64",  "core": "mupen64plus_next", "romUrl": "" },
+  { "id": "ps1-slot",  "title": "PS1 Slot",  "platform": "PS1",  "core": "pcsx_rearmed", "romUrl": "" },
+  { "id": "psp-slot",  "title": "PSP Slot",  "platform": "PSP",  "core": "ppsspp",       "romUrl": "" }
+]
