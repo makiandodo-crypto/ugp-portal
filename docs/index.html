@@ -113,11 +113,13 @@ async function launchSelected() {
   const core = coreSelect.value || packed?.core || slot.core || 'psx';
 
   const params = new URLSearchParams(location.search);
-  let romUrl = params.get('rom') || slot.rom || '';
+  let romUrl = '';
   if (packed?.blob) {
     if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
     activeBlobUrl = URL.createObjectURL(packed.blob);
     romUrl = activeBlobUrl;
+  } else {
+    romUrl = params.get('rom') || slot.rom || '';
   }
 
   if (!romUrl) {
@@ -192,6 +194,7 @@ isoInput.addEventListener('change', async () => {
   packBar.value = 100;
   packLabel.textContent = `Installed: ${file.name}`;
   statusEl.textContent = `Packed (${(file.size / 1048576).toFixed(1)} MB) — tap Play`;
+  isoInput.value = '';
   await renderShelf();
   setTimeout(() => packWrap.classList.remove('active'), 1200);
 });
