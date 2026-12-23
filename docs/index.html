@@ -1,81 +1,340 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>UGP Web Portal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UGP Portal</title>
   <style>
-    html,body{margin:0;height:100%;background:#0d0f12;color:#f3f4f6;font-family:system-ui,sans-serif}
-    .bar{display:flex;gap:8px;padding:10px;background:#171a20;border-bottom:1px solid #2a2f3a;flex-wrap:wrap;align-items:center}
-    select,input,button{padding:7px 10px;border-radius:6px;border:1px solid #343b49;background:#222731;color:#fff;font-size:14px}
-    .meta{font-size:12px;color:#9ca3af}
-    #game{width:100vw;height:calc(100vh - 56px);background:#000}
+    :root {
+      --bg: #0e1116;
+      --panel: #161b22;
+      --border: #2b3340;
+      --text: #e6edf3;
+      --muted: #9da7b3;
+      --accent: #786432;
+      --ejs-primary-color: 120, 100, 50;
+      --ejs-background-color: #000000;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toolbar label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    select, button, .file-btn {
+      background: #0d1117;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: #9a8244;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .status {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #000;
+    }
+
+    #game {
+      width: 100%;
+      height: 100%;
+    }
+
+    .picker-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      background: rgba(10, 13, 18, 0.92);
+      z-index: 20;
+    }
+
+    .picker-overlay.visible {
+      display: flex;
+    }
+
+    .picker-overlay p {
+      margin: 0;
+      max-width: 460px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
   </style>
 </head>
 <body>
-  <div class="bar">
-    <select id="gameSelect"></select>
-    <select id="coreSelect">
-      <option value="fceumm">NES (fceumm)</option>
-      <option value="snes9x">SNES (snes9x)</option>
-      <option value="mgba">GBA (mgba)</option>
-      <option value="melonds">NDS (melonds)</option>
-      <option value="genesis_plus_gx">Genesis (genesis_plus_gx)</option>
-      <option value="mupen64plus_next">N64 (mupen64plus_next)</option>
-      <option value="pcsx_rearmed">PS1 (pcsx_rearmed)</option>
-      <option value="ppsspp">PSP (ppsspp)</option>
-    </select>
-    <input id="romInput" type="url" placeholder="Optional ROM URL" size="28" />
-    <button id="playBtn" type="button">Launch</button>
-    <span id="status" class="meta"></span>
+  <div class="app">
+    <header class="toolbar">
+      <label>
+        Game
+        <select id="gameSelect"></select>
+      </label>
+
+      <label>
+        Core
+        <select id="coreSelect">
+          <option value="snes">snes</option>
+          <option value="nes">nes</option>
+          <option value="gba">gba</option>
+          <option value="gbc">gbc</option>
+          <option value="gb">gb</option>
+          <option value="n64">n64</option>
+          <option value="nds">nds</option>
+          <option value="segaMD">segaMD</option>
+          <option value="psx">psx</option>
+        </select>
+      </label>
+
+      <label class="file-btn" for="romFile">Load Local ROM</label>
+      <input id="romFile" type="file" accept=".smc,.sfc,.nes,.gba,.gbc,.gb,.n64,.z64,.v64,.nds,.bin,.md,.iso,.chd,.zip" />
+
+      <button id="reloadBtn" type="button">Reload</button>
+      <span id="status" class="status">Loading catalog...</span>
+    </header>
+
+    <main class="stage">
+      <div id="game"></div>
+
+      <div id="pickerOverlay" class="picker-overlay">
+        <strong id="pickerTitle">No ROM URL configured for this slot</strong>
+        <p id="pickerDesc">
+          Select a local ROM file to boot this slot automatically, or add a CORS-enabled HTTPS <code>rom</code> URL to <code>docs/games.json</code>.
+        </p>
+        <label class="file-btn primary" for="romFile">Choose ROM File</label>
+      </div>
+    </main>
   </div>
-  <div id="game"></div>
+
   <script>
-    const CDN = "https://cdn.emulatorjs.org/stable/data/";
-    (async function () {
-      const params = new URLSearchParams(location.search);
-      let games = [];
-      try { const r = await fetch("./games.json", { cache: "no-store" }); if (r.ok) games = await r.json(); } catch (_) {}
-      const gameSelect = document.getElementById("gameSelect");
-      const coreSelect = document.getElementById("coreSelect");
-      const romInput = document.getElementById("romInput");
-      const status = document.getElementById("status");
-      games.forEach((g, i) => {
-        const o = document.createElement("option");
-        o.value = g.id || String(i);
-        o.textContent = `${g.title} (${g.platform || g.core})`;
-        gameSelect.appendChild(o);
-      });
-      const activeId = params.get("game") || (games[0] && games[0].id) || "";
-      const activeGame = games.find(g => g.id === activeId) || games[0] || null;
-      if (activeGame) gameSelect.value = activeGame.id;
-      const activeCore = params.get("core") || (activeGame && activeGame.core) || "fceumm";
-      const activeRom = params.get("rom") || (activeGame && activeGame.romUrl) || "";
-      coreSelect.value = activeCore;
-      romInput.value = activeRom;
-      const go = (id, core, rom) => {
-        const u = new URL(location.href);
-        if (id) u.searchParams.set("game", id);
-        u.searchParams.set("core", core);
-        if (rom) u.searchParams.set("rom", rom); else u.searchParams.delete("rom");
-        location.href = u.toString();
+    const DEFAULT_DATA_PATH = 'https://cdn.emulatorjs.org/stable/data/';
+    const gameSelect = document.getElementById('gameSelect');
+    const coreSelect = document.getElementById('coreSelect');
+    const romFile = document.getElementById('romFile');
+    const reloadBtn = document.getElementById('reloadBtn');
+    const statusEl = document.getElementById('status');
+    const pickerOverlay = document.getElementById('pickerOverlay');
+    const pickerTitle = document.getElementById('pickerTitle');
+    const pickerDesc = document.getElementById('pickerDesc');
+
+    let catalog = [];
+    let isBooted = false;
+    let activeBlobUrl = null;
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function syncUrl(gameId, core, romOverride) {
+      const url = new URL(location.href);
+      if (gameId) url.searchParams.set('game', gameId);
+      if (core) url.searchParams.set('core', core);
+      if (romOverride) {
+        url.searchParams.set('rom', romOverride);
+      } else {
+        url.searchParams.delete('rom');
+      }
+      history.replaceState(null, '', url);
+    }
+
+    function showPicker(game, reason) {
+      pickerTitle.textContent = game?.title ? `${game.title} — ROM required` : 'ROM required';
+      pickerDesc.textContent = reason;
+      pickerOverlay.classList.add('visible');
+    }
+
+    function hidePicker() {
+      pickerOverlay.classList.remove('visible');
+    }
+
+    function bootEmulator(game, core, romUrl, dataPath, threads) {
+      if (isBooted) {
+        const nextUrl = new URL(location.href);
+        nextUrl.searchParams.set('game', game.id);
+        nextUrl.searchParams.set('core', core);
+        if (romUrl && !romUrl.startsWith('blob:')) {
+          nextUrl.searchParams.set('rom', romUrl);
+        }
+        location.href = nextUrl.toString();
+        return;
+      }
+
+      isBooted = true;
+      hidePicker();
+      setStatus(`Booting ${game.title || game.id} (${core})...`);
+
+      const normalizedDataPath = (dataPath || DEFAULT_DATA_PATH).endsWith('/')
+        ? (dataPath || DEFAULT_DATA_PATH)
+        : `${dataPath}/`;
+
+      window.EJS_player = '#game';
+      window.EJS_core = core;
+      window.EJS_gameName = game.title || game.id;
+      window.EJS_gameUrl = romUrl;
+      window.EJS_pathtodata = normalizedDataPath;
+      window.EJS_threads = Boolean(threads);
+      window.EJS_startOnLoaded = true;
+
+      const script = document.createElement('script');
+      script.src = `${normalizedDataPath}loader.js`;
+      script.async = true;
+      script.onerror = () => {
+        setStatus('Failed to load EmulatorJS loader.js');
+        showPicker(game, 'EmulatorJS loader script could not be reached. Check EJS_pathtodata or network/ad-blockers.');
       };
-      gameSelect.addEventListener("change", () => {
-        const g = games.find(x => x.id === gameSelect.value);
-        if (g) go(g.id, g.core, g.romUrl || "");
+      document.body.appendChild(script);
+    }
+
+    function resolveAndBoot(localRomUrl = null) {
+      const params = new URLSearchParams(location.search);
+      const selectedGame = catalog.find(g => g.id === gameSelect.value) || catalog[0] || { id: 'snes-slot', title: 'Slot' };
+
+      const core = params.get('core') || coreSelect.value || selectedGame.core || 'snes';
+      coreSelect.value = core;
+
+      const queryRom = params.get('rom');
+      const romUrl = localRomUrl || queryRom || selectedGame.rom || '';
+
+      if (!romUrl) {
+        setStatus('Waiting for local ROM');
+        showPicker(
+          selectedGame,
+          'This slot has no rom URL in games.json. Pick a local ROM file to launch automatically.'
+        );
+        return;
+      }
+
+      bootEmulator(
+        selectedGame,
+        core,
+        romUrl,
+        selectedGame.dataPath || DEFAULT_DATA_PATH,
+        selectedGame.threads || false
+      );
+    }
+
+    async function init() {
+      const params = new URLSearchParams(location.search);
+
+      try {
+        const res = await fetch('./games.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        catalog = Array.isArray(data) ? data : (Array.isArray(data.games) ? data.games : []);
+      } catch (err) {
+        setStatus(`games.json error: ${err.message}`);
+        catalog = [{ id: 'snes-slot', title: 'SNES Slot', core: 'snes', rom: '' }];
+      }
+
+      gameSelect.innerHTML = catalog.map(g =>
+        `<option value="${g.id}">${g.title || g.id}</option>`
+      ).join('');
+
+      const initialGameId = params.get('game') || catalog[0]?.id || '';
+      if (initialGameId) gameSelect.value = initialGameId;
+
+      const initialGame = catalog.find(g => g.id === gameSelect.value) || catalog[0];
+      coreSelect.value = params.get('core') || initialGame?.core || 'snes';
+
+      gameSelect.addEventListener('change', () => {
+        const nextGame = catalog.find(g => g.id === gameSelect.value);
+        const nextCore = nextGame?.core || coreSelect.value || 'snes';
+        coreSelect.value = nextCore;
+        syncUrl(gameSelect.value, nextCore, null);
+        if (isBooted) {
+          location.href = location.href;
+          return;
+        }
+        resolveAndBoot();
       });
-      document.getElementById("playBtn").addEventListener("click", () => go(gameSelect.value, coreSelect.value, romInput.value.trim()));
-      window.EJS_player = "#game";
-      window.EJS_core = activeCore;
-      window.EJS_gameName = (activeGame && activeGame.title) || activeCore;
-      window.EJS_gameID = activeId || activeCore;
-      window.EJS_pathtodata = CDN;
-      if (activeRom) window.EJS_gameUrl = activeRom;
-      status.textContent = `Core: ${activeCore}`;
-      const s = document.createElement("script");
-      s.src = CDN + "loader.js";
-      document.body.appendChild(s);
-    })();
+
+      coreSelect.addEventListener('change', () => {
+        syncUrl(gameSelect.value, coreSelect.value, params.get('rom') || null);
+        if (isBooted) {
+          location.href = location.href;
+          return;
+        }
+        resolveAndBoot();
+      });
+
+      romFile.addEventListener('change', () => {
+        const file = romFile.files?.[0];
+        if (!file) return;
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = URL.createObjectURL(file);
+        if (isBooted) {
+          setStatus('Reloading with local ROM...');
+          showPicker(
+            catalog.find(g => g.id === gameSelect.value),
+            'EmulatorJS cannot hot-swap a local blob without a reload. Re-select the file after reload or host it via URL.'
+          );
+          return;
+        }
+        resolveAndBoot(activeBlobUrl);
+      });
+
+      reloadBtn.addEventListener('click', () => {
+        location.reload();
+      });
+
+      resolveAndBoot();
+    }
+
+    init();
   </script>
 </body>
 </html>
