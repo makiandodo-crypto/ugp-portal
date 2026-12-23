@@ -5,53 +5,84 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>UGP Web Portal</title>
   <style>
+    *{box-sizing:border-box}
     html,body{margin:0;height:100%;background:#0d0f12;color:#f3f4f6;font-family:system-ui,sans-serif}
+    .app{display:flex;flex-direction:column;height:100%}
     .bar{display:flex;gap:8px;padding:10px;background:#171a20;border-bottom:1px solid #2a2f3a;flex-wrap:wrap;align-items:center}
     select,input,button,.btn{padding:7px 10px;border-radius:6px;border:1px solid #343b49;background:#222731;color:#fff;font-size:14px;cursor:pointer}
-    .meta{font-size:12px;color:#9ca3af}
-    #game{width:100vw;height:calc(100vh - 56px);background:#000}
+    .meta{font-size:12px;color:#9ca3af;margin-left:auto}
+    #game{flex:1;min-height:0;width:100%;background:#000}
   </style>
 </head>
 <body>
-  <div class="bar">
-    <select id="gameSelect"></select>
-    <select id="coreSelect">
-      <option value="nes">NES (nes)</option>
-      <option value="snes">SNES (snes)</option>
-      <option value="gba">GBA (gba)</option>
-      <option value="nds">NDS (nds)</option>
-      <option value="segaMD">Genesis (segaMD)</option>
-      <option value="n64">N64 (n64)</option>
-      <option value="psx">PS1 (psx)</option>
-      <option value="psp">PSP (psp)</option>
-    </select>
-    <input id="romInput" type="url" placeholder="Optional ROM URL" size="24" />
-    <label class="btn" for="fileInput">Pack File</label>
-    <input id="fileInput" type="file" accept=".iso,.chd,.bin,.cue,.smc,.sfc,.nes,.gba,.nds,.md,.n64,.z64,.zip" hidden />
-    <button id="playBtn" type="button">Launch</button>
-    <span id="status" class="meta"></span>
+  <div class="app">
+    <div class="bar">
+      <select id="gameSelect"></select>
+      <select id="coreSelect">
+        <option value="nes">NES (nes)</option>
+        <option value="snes">SNES (snes)</option>
+        <option value="gba">GBA (gba)</option>
+        <option value="nds">NDS (nds)</option>
+        <option value="segaMD">Genesis (segaMD)</option>
+        <option value="n64">N64 (n64)</option>
+        <option value="psx">PS1 (psx)</option>
+        <option value="psp">PSP (psp)</option>
+      </select>
+      <input id="romInput" type="url" placeholder="Optional ROM URL" size="24" />
+      <label class="btn" for="fileInput">Pack File</label>
+      <input id="fileInput" type="file" accept=".iso,.chd,.bin,.cue,.smc,.sfc,.nes,.gba,.nds,.md,.n64,.z64,.zip" hidden />
+      <button id="playBtn" type="button">Launch</button>
+      <span id="status" class="meta"></span>
+    </div>
+    <div id="game"></div>
   </div>
-  <div id="game"></div>
+
   <script>
     const CDN = "https://cdn.emulatorjs.org/stable/data/";
     const DB_NAME = "ugp_packed_games", STORE = "games";
 
+    const CORE_ALIASES = {
+      fceumm: "nes",
+      nestopia: "nes",
+      snes9x: "snes",
+      mgba: "gba",
+      melonds: "nds",
+      genesis_plus_gx: "segaMD",
+      mupen64plus_next: "n64",
+      pcsx_rearmed: "psx",
+      ppsspp: "psp"
+    };
+
+    function normalizeCore(core, fallback = "snes") {
+      if (!core) return fallback;
+      return CORE_ALIASES[core] || core;
+    }
+
     function openDb() {
       return new Promise((res, rej) => {
         const r = indexedDB.open(DB_NAME, 1);
-        r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+        r.onupgradeneeded = () => {
+          if (!r.result.objectStoreNames.contains(STORE)) {
+            r.result.createObjectStore(STORE);
+          }
+        };
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       });
     }
+
     async function saveRom(id, file, core) {
+      const buf = await file.arrayBuffer();
+      const blob = new Blob([buf], { type: "application/octet-stream" });
       const db = await openDb();
       return new Promise((res, rej) => {
         const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).put({ name: file.name, core, blob: file }, id);
-        tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+        tx.objectStore(STORE).put({ name: file.name, core, size: file.size, blob }, id);
+        tx.oncomplete = res;
+        tx.onerror = () => rej(tx.error);
       });
     }
+
     async function getRom(id) {
       const db = await openDb();
       return new Promise((res, rej) => {
@@ -61,50 +92,75 @@
         req.onerror = () => rej(req.error);
       });
     }
+
     function guessCore(name, fallback) {
       const ext = name.split(".").pop()?.toLowerCase();
-      return ({ iso:"psx", chd:"psx", cue:"psx", smc:"snes", sfc:"snes", nes:"nes", gba:"gba", nds:"nds", md:"segaMD", n64:"n64", z64:"n64" })[ext] || fallback;
+      return ({
+        iso: "psx", chd: "psx", cue: "psx",
+        smc: "snes", sfc: "snes",
+        nes: "nes", gba: "gba", nds: "nds",
+        md: "segaMD", n64: "n64", z64: "n64"
+      })[ext] || fallback;
     }
 
     (async function () {
       const params = new URLSearchParams(location.search);
-      let games = [];
-      try { const r = await fetch("./games.json", { cache: "no-store" }); if (r.ok) games = await r.json(); } catch (_) {}
-
       const gameSelect = document.getElementById("gameSelect");
       const coreSelect = document.getElementById("coreSelect");
       const romInput = document.getElementById("romInput");
       const fileInput = document.getElementById("fileInput");
       const status = document.getElementById("status");
 
+      let games = [];
+      try {
+        const r = await fetch("./games.json", { cache: "no-store" });
+        if (r.ok) {
+          const data = await r.json();
+          games = Array.isArray(data) ? data : (Array.isArray(data.games) ? data.games : []);
+        }
+      } catch (_) {}
+
+      if (!games.length) {
+        games = [
+          { id: "slot-1", title: "Slot 1", core: "psx" },
+          { id: "slot-2", title: "Slot 2", core: "snes" },
+          { id: "slot-3", title: "Slot 3", core: "gba" }
+        ];
+      }
+
       games.forEach((g, i) => {
         const o = document.createElement("option");
-        o.value = g.id || String(i);
-        o.textContent = `${g.title} (${g.platform || g.core})`;
+        o.value = g.id || `slot-${i + 1}`;
+        o.textContent = `${g.title || o.value} (${normalizeCore(g.platform || g.core, "snes")})`;
         gameSelect.appendChild(o);
       });
 
-      const activeId = params.get("game") || (games[0] && games[0].id) || "slot-1";
-      const activeGame = games.find(g => g.id === activeId) || games[0] || null;
-      if (activeGame) gameSelect.value = activeGame.id;
+      const activeId = params.get("game") || games[0].id;
+      const activeGame = games.find(g => g.id === activeId) || games[0];
+      gameSelect.value = activeGame.id;
 
-      const packed = await getRom(activeId);
-      const activeCore = params.get("core") || packed?.core || (activeGame && activeGame.core) || "snes";
-      const activeRom = params.get("rom") || (activeGame && activeGame.romUrl) || "";
-      if ([...coreSelect.options].some(o => o.value === activeCore)) coreSelect.value = activeCore;
+      const packed = await getRom(activeGame.id);
+      const rawCore = params.get("core") || packed?.core || activeGame.core || "snes";
+      const activeCore = normalizeCore(rawCore, "snes");
+      const activeRom = params.get("rom") || activeGame.romUrl || activeGame.rom || "";
+
+      if ([...coreSelect.options].some(o => o.value === activeCore)) {
+        coreSelect.value = activeCore;
+      }
       romInput.value = activeRom;
 
       const go = (id, core, rom) => {
         const u = new URL(location.href);
-        if (id) u.searchParams.set("game", id);
-        u.searchParams.set("core", core);
-        if (rom) u.searchParams.set("rom", rom); else u.searchParams.delete("rom");
+        u.searchParams.set("game", id);
+        u.searchParams.set("core", normalizeCore(core, "snes"));
+        if (rom) u.searchParams.set("rom", rom);
+        else u.searchParams.delete("rom");
         location.href = u.toString();
       };
 
       gameSelect.addEventListener("change", () => {
-        const g = games.find(x => x.id === gameSelect.value);
-        go(gameSelect.value, (g && g.core) || coreSelect.value, (g && g.romUrl) || "");
+        const g = games.find(x => x.id === gameSelect.value) || games[0];
+        go(g.id, normalizeCore(g.core, coreSelect.value), g.romUrl || g.rom || "");
       });
 
       document.getElementById("playBtn").addEventListener("click", () => {
@@ -114,11 +170,18 @@
       fileInput.addEventListener("change", async () => {
         const file = fileInput.files?.[0];
         if (!file) return;
+        const slotId = gameSelect.value || activeGame.id;
         const core = guessCore(file.name, coreSelect.value);
-        status.textContent = `Packing ${file.name}...`;
-        await saveRom(gameSelect.value, file, core);
+        status.textContent = `Packing ${file.name} (${(file.size / 1048576).toFixed(1)} MB)...`;
+        try {
+          await saveRom(slotId, file, core);
+        } catch (err) {
+          status.textContent = `Pack failed: ${err?.message || err}`;
+          fileInput.value = "";
+          return;
+        }
         fileInput.value = "";
-        go(gameSelect.value, core, "");
+        go(slotId, core, "");
       });
 
       const launchUrl = packed?.blob ? URL.createObjectURL(packed.blob) : activeRom;
@@ -129,14 +192,18 @@
 
       window.EJS_player = "#game";
       window.EJS_core = coreSelect.value;
-      window.EJS_gameName = packed?.name || (activeGame && activeGame.title) || coreSelect.value;
-      window.EJS_gameID = activeId;
+      window.EJS_gameName = packed?.name || activeGame.title || coreSelect.value;
+      window.EJS_gameID = activeGame.id;
       window.EJS_pathtodata = CDN;
       window.EJS_gameUrl = launchUrl;
+      window.EJS_startOnLoaded = true;
       status.textContent = packed ? `Loaded packed: ${packed.name}` : `Core: ${coreSelect.value}`;
 
       const s = document.createElement("script");
       s.src = CDN + "loader.js";
+      s.onerror = () => {
+        status.textContent = "Failed to load EmulatorJS loader.js";
+      };
       document.body.appendChild(s);
     })();
   </script>
